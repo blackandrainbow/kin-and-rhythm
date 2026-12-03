@@ -2,20 +2,20 @@
   'use strict';
 
   var KEY = 'kin-rhythm-v1', DAY = 864e5;
-  var STEPS = ['welcome', 'brain', 'name', 'stage', 'q0', 'q1', 'q2', 'q3', 'q4', 'q5', 'values', 'tender', 'rhythm', 'weight', 'cards', 'reveal', 'bloom'];
-  var CHAPTERS = [['You', 1, 3], ['Your pattern', 4, 9], ['What matters', 10, 11], ['Your cycle', 12, 14], ['Your path', 15, 16]];
+  var STEPS = ['welcome', 'brain', 'name', 'stage', 'q0', 'q1', 'q2', 'q3', 'q4', 'q5', 'values', 'rhythm', 'weight', 'cards', 'reveal', 'bloom'];
+  var CHAPTERS = [['You', 1, 3], ['Your pattern', 4, 9], ['What matters', 10, 10], ['Your cycle', 11, 13], ['Your path', 14, 15]];
   var NEIGHBOR = { sun: 'wind', wind: 'sun', hearth: 'tide', tide: 'frost', frost: 'tide' };
-  var ui = { sheet: null, pause: null, phaseView: null, rhythmView: null, suit: 'major', pick: '', timer: null, lastScreen: '' };
+  var ui = { sheet: null, phaseView: null, rhythmView: null, suit: 'major', pick: '', timer: null, lastScreen: '' };
   var state = load();
 
   /* ---------- state ---------- */
   function fresh() {
     return { v: 1, onboarded: false, step: 0, tab: 'today', name: '', stage: '', cup: [], emptyCup: false, spark: '',
-      quiz: [], values: [], tender: '', rhythm: { mode: 'moon', start: '', len: 28 },
+      quiz: [], values: [], rhythm: { mode: 'moon', start: '', len: 28 },
       weight: { on: false, entries: [] }, cards: { on: false, deck: '', arrived: false, pulls: {}, notes: {} },
-      pattern: '', options: [], phase: 0, tended: {}, capacity: {}, second: [], glimmers: [], pauses: 0,
+      pattern: '', options: [], phase: 0, tended: {}, smaller: {}, second: [], glimmers: [],
       staples: {}, heritage: [], allergies: [], coachNotify: false, place: null, dayOffset: 0,
-      cues: {}, reps: [], pauseLog: [], rituals: [], moonLoad: '', kin: { name: '', holding: [] },
+      cues: {}, reps: [], rituals: [], moonLoad: '', kin: { name: '', holding: [] },
       table: {}, eats: {}, tableStart: '', why: '', cupMore: {}, audit: '' };
   }
   function load() {
@@ -60,7 +60,7 @@
   function trail(id) {
     var reps = repsFor(id), n = reps.length, stage = TRAIL[0], next = TRAIL[1];
     TRAIL.forEach(function (t, i) { if (n >= t.min) { stage = t; next = TRAIL[i + 1] || null; } });
-    return { n: n, stage: stage.name, next: next, pct: Math.min(100, n / 30 * 100), easing: n >= 8 && reps.slice(-3).every(function (r) { return r.e === 'little'; }) };
+    return { n: n, stage: stage.name, next: next, pct: Math.min(100, n / 30 * 100), easing: n >= 12 };
   }
   function trailBar(id) {
     var t = trail(id);
@@ -129,21 +129,21 @@
     return state.moonLoad === 'low' ? ids.slice(0, 1) : ids;
   }
   function isTended(id) { return !!(state.tended[todayKey()] || {})[id]; }
-  function capacity() { return state.capacity[todayKey()] || ''; }
-  function gentleToday() {
-    var c = capacity(), s = rhythmNow().season;
-    return c === 'low' || (!c && (s === 'winter' || s === 'autumn'));
+  /* the smaller version: offered by the season, and hers to swap either way */
+  function gentleFor(id) {
+    var day = state.smaller[todayKey()] || {}, s = rhythmNow().season;
+    return id in day ? day[id] : (s === 'winter' || s === 'autumn');
   }
   function anchorRow(id, opts) {
     var a = anchor(id), done = isTended(id), second = state.second.indexOf(id) >= 0;
-    var gentle = opts && opts.gentle, n = repsFor(id).length;
+    var gentle = gentleFor(id), n = repsFor(id).length;
     return '<div class="anchor' + (done ? ' done' : '') + '">' +
       '<button class="anchor-check" data-act="tend" data-arg="' + id + '" aria-label="Mark as tended">' + (done ? '<img src="assets/icon-check.svg" alt="">' : '') + '</button>' +
       '<button class="anchor-body" data-act="anchorSheet" data-arg="' + id + '">' +
       '<span class="pill pill-' + a.pillar + '">' + PILLARS[a.pillar] + (second ? ' · second nature' : '') + '</span>' +
       '<span class="anchor-title">' + esc(gentle ? a.easier : a.title) + '</span>' +
       '<span class="anchor-sub">' + esc(cueFor(id)) + (n ? ' · ' + n + (n === 1 ? ' rep' : ' reps') : '') + (gentle ? ' · smaller today' : '') + '</span>' +
-      '</button><img src="assets/icon-next.svg" class="chev" alt=""></div>';
+      '</button><button class="swap" data-act="smaller" data-arg="' + id + '">' + (gentle ? 'Full size' : 'Smaller') + '</button>' + '<img src="assets/icon-next.svg" class="chev" alt=""></div>';
   }
 
   /* ---------- cards ---------- */
@@ -192,7 +192,7 @@
       ritual: { due: ms.due, next: MOON_RITUALS[ms.next.kind], kind: ms.next.kind, date: ms.next.date, until: ms.until },
       kin: { witness: state.kin.name, word: cm && cm.witness ? cm.word : '', holding: state.kin.holding },
       glimmers: state.glimmers.length, tiles: latestTiles, week: function () { return weekStrip(hasCycle() ? 'cycle' : 'moon'); },
-      kept: { days: ins.n, reps: state.reps.length, pauses: state.pauses }, insight: ins.list[0] || null,
+      kept: { days: ins.n, reps: state.reps.length }, insight: ins.list[0] || null,
       values: state.values, esc: esc, lower: lower
     };
   }
@@ -219,7 +219,7 @@
     if (!state.onboarded) return;
     function tab(id, label) { return '<button class="tab' + (state.tab === id ? ' on' : '') + '" data-act="tab" data-arg="' + id + '"><img src="assets/icon-' + id + '.svg" alt=""><span>' + label + '</span></button>'; }
     tabs.innerHTML = tab('today', 'Today') + tab('rhythm', 'Almanac') +
-      '<button class="tab-pause" data-act="pauseOpen" aria-label="Pause"><img src="assets/icon-pause.svg" alt=""><span>Pause</span></button>' +
+      '' +
       tab('plan', 'Path') + tab('you', 'You');
   }
 
@@ -242,7 +242,7 @@
       setFoot(el.btn('Continue', 'next'));
       return '<div class="ob">' + obHead('First, some good news', 'Your brain has already rebuilt itself once.', 'Becoming a mother reshapes the brain more than almost anything else in adult life. The fog people call mom brain is a renovation, not a decline.') +
         '<div class="card soft"><p>It also proves what everything here rests on: <b>your brain can change.</b> The way you get through a hard day is a well-worn path. It is not who you are, and a new path can be worn in beside it.</p></div>' +
-        '<ol class="trio"><li><b>Small and repeated</b><span>A few seconds, tied to something you already do.</span></li><li><b>Felt, not forced</b><span>What you stop to savor is what sticks.</span></li><li><b>Never reset</b><span>A missed day does not grow the path over. It is still there tomorrow.</span></li></ol></div>';
+        '<ol class="trio"><li><b>Small and repeated</b><span>A few seconds, tied to something you already do.</span></li><li><b>Tied to what you already do</b><span>The cue does the remembering, so you do not have to.</span></li><li><b>Never reset</b><span>A missed day does not grow the path over. It is still there tomorrow.</span></li></ol></div>';
     },
     name: function () {
       setFoot(el.btn('Continue', 'next'));
@@ -266,11 +266,6 @@
       return '<div class="ob">' + obHead('', 'Why do you want this change?', 'Say it out loud or type it, in your own words. On a hard day, this is what we will point you back to.') +
         el.say('f-why', 'Because I want…', state.why, 'why') +
         '<p class="group-label">Or start from one of these</p><div class="options tight">' + VALUES.map(function (v) { return el.option(v, '', 'value', v, state.values.indexOf(v) >= 0); }).join('') + '</div></div>';
-    },
-    tender: function () {
-      setFoot('');
-      return '<div class="ob">' + obHead('', 'When is the hardest part of your day?', 'We call it your feminine hour: the hour to stop pushing and soften instead. We will be closest to hand then.') +
-        '<div class="options">' + TENDER.map(function (t) { return el.option(t.label, '', 'pick', 'tender|' + t.id, state.tender === t.id); }).join('') + '</div></div>';
     },
     rhythm: function () {
       var m = Rhythm.moon(now());
@@ -328,23 +323,16 @@
     var pl = place(), sun = Rhythm.sun(d, pl.lat, pl.lng), sunLine = '';
     if (sun) sunLine = d < sun.rise ? 'First light is at ' + time(sun.rise) + '.' : d < sun.golden ? 'The light turns gold around ' + time(sun.golden) + '. Be outside for one minute of it.' : d < sun.set ? 'It is golden hour. Go and stand in it.' : 'The sun set at ' + time(sun.set) + '. The day is allowed to end.';
     var romance = s.romance[d.getDate() % s.romance.length];
-    var t = TENDER.filter(function (x) { return x.id === state.tender; })[0];
-    var nudge = t && state.dayOffset === 0 && hr >= t.from && hr <= t.to ? '<button class="nudge" data-act="pauseOpen"><img src="assets/icon-spark.svg" alt=""><span><b>This is your feminine hour.</b> Soften here, instead of pushing. Pause is right beside you.</span></button>' : '';
-
-    var cap = capacity(), gentle = gentleToday();
-    var capRow = '<div class="cap"><p class="small">How much do you have today?</p><div class="seg">' + [['low', 'Not much'], ['okay', 'Enough'], ['good', 'Plenty']].map(function (c) {
-      return '<button class="' + (cap === c[0] ? 'on' : '') + '" data-act="capacity" data-arg="' + c[0] + '">' + c[1] + '</button>';
-    }).join('') + '</div></div>';
-
     var ms = moonState(), ids = activeIds(), nextK = MOON_RITUALS[ms.next.kind];
-    var anchors = ids.length ? ids.map(function (id) { return anchorRow(id, { gentle: gentle }); }).join('') :
+    var anchors = ids.length ? ids.map(function (id) { return anchorRow(id); }).join('') :
       '<div class="card tinted"><p><b>Every rhythm in this phase is second nature.</b> You may be ready for what comes next. The full moon is a good night to decide.</p></div>';
     var cm = currentMoon(), kinLine = cm && cm.witness ? '<p class="small muted">' + esc(cm.witness) + ' is holding “' + esc(cm.word) + '” with you.</p>' : '';
     var fullNear = (ms.due && ms.due.kind === 'full') || (ms.next.kind === 'full' && ms.until <= 1);
     var askKin = fullNear ? state.kin.holding.map(function (h) { return '<div class="nudge still"><img src="assets/icon-spark.svg" alt=""><span><b>Ask ' + esc(h.name) + '</b> how “' + esc(h.word) + '” went. The moon is full, and you are her witness.</span></div>'; }).join('') : '';
-    var closing = cap ? '<div class="closing"><img src="assets/sunburst.svg" alt=""><div><p><b>That is your ten seconds.</b> The rest happens out there, not in here.</p>' +
+    var allDone = ids.length && ids.every(isTended);
+    var closing = allDone ? '<div class="closing"><img src="assets/sunburst.svg" alt=""><div><p><b>That is your ten seconds.</b> The rest happens out there, not in here.</p>' +
       (ms.due ? '' : '<p class="small muted">Next ritual: ' + nextK.name.toLowerCase() + ', ' + (ms.until === 1 ? 'tomorrow' : ms.next.date.toLocaleDateString([], { weekday: 'long' })) + '.</p>') + kinLine + '</div></div>' :
-      '<p class="hint">One tap is enough. Nothing here keeps score.</p>';
+      '<p class="hint">Swap anything down to its smaller version. Nothing here keeps score.</p>';
 
     var cards = '';
     if (state.cards.on) {
@@ -376,8 +364,8 @@
       strip: '<button class="rhythm-strip" data-act="tab" data-arg="rhythm"><img src="' + r.moon.art + '" alt=""><span><span class="label">' + s.name + ' · ' + (r.mode === 'cycle' ? r.label.toLowerCase() : r.moon.name.toLowerCase()) + '</span><span class="strip-text">Today asks for ' + lower(s.asks) + '</span></span><img src="assets/icon-next.svg" class="chev" alt=""></button>',
       moon: ms.due ? moonCall(ms) : '',
       kin: askKin,
-      nudge: nudge + auditCall,
-      touch: '<p class="section-title">Today\'s touch <span>' + (state.moonLoad === 'low' ? 'One rhythm this moon' : 'Ten seconds') + '</span></p>' + capRow + anchors + closing,
+      nudge: auditCall,
+      touch: '<p class="section-title">Today\'s touch <span>' + (state.moonLoad === 'low' ? 'One rhythm this moon' : 'Ten seconds') + '</span></p>' + anchors + closing,
       cards: cards ? '<p class="section-title">Ritual</p>' + cards : '',
       glimmer: '<p class="section-title">Romance the ordinary</p>' + glimmer,
       why: state.why ? '<p class="why">In your words: <b>“' + esc(state.why) + '”</b></p>' : state.values.length ? '<p class="why">You are here for <b>' + state.values.map(lower).join('</b> and <b>') + '</b>.</p>' : ''
@@ -403,7 +391,7 @@
       '<div class="wheel-center"><img src="' + r.moon.art + '" alt=""><p class="display sm">' + s.name + '</p><p class="small muted">' + r.label + ' ' + r.sub + '</p></div></div>';
     var legend = '<div class="legend">' + SEASON_ORDER.map(function (id) { return '<span class="legend-item' + (id === r.season ? ' on' : '') + '"><img src="' + SEASONS[id].art + '" alt="">' + SEASONS[id].word + '</span>'; }).join('') + '</div>';
 
-    var tender = p.tender, tenderNote;
+    var tender = p.gentleSeason, tenderNote;
     if (tender.season === r.season) tenderNote = '<div class="card tinted"><p class="label">For your ' + p.name + ' pattern</p><p>' + tender.text + '</p></div>';
     else {
       var set = mode === 'cycle' ? state.rhythm : { mode: 'moon' }, n = Rhythm.daysUntil(set, d, tender.season);
@@ -422,8 +410,8 @@
     return '<div class="page">' + arrange('rhythm', {
       head: '<h1 class="display">Your almanac</h1><p class="lead">A record of your own weather. It gets truer the longer you keep it.</p>',
       seg: seg,
-      wheel: wheel + legend + '<p class="hint">Each light on the ring is a day you checked in. Bigger means you had more to give.</p>',
-      notes: almanacNotes() + saidList(3),
+      wheel: wheel + legend + '<p class="hint">Each light on the ring is a day you kept something.</p>',
+      notes: almanacNotes(),
       glimmers: glimmerSection(),
       moons: moonSection(),
       season: '<p class="section-title">This season</p><div class="card season"><p class="label">' + (mode === 'cycle' ? s.cycle : s.moon) + '</p><p class="display sm">' + s.name + ' asks for ' + lower(s.asks) + '</p>' +
@@ -442,7 +430,7 @@
   function practicesView() {
     return '<h1 class="display">Practices</h1><p class="lead">Small experiments that loosen old rules. Try one when you are curious, not when you are struggling.</p><div class="card flush">' + PRACTICES.map(function (x) {
       return '<details class="practice"><summary>' + x.title + '</summary><p class="small">' + x.summary + '</p><ul>' + x.steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ul></details>';
-    }).join('') + '</div><div class="card tinted"><p class="label">In a hard moment</p><p>Practices are for calm days. When the evening goes sideways, the Pause button is the place to go.</p></div>';
+    }).join('') + '</div>';
   }
   function anchorsView() {
     var p = pat(), view = ui.phaseView == null ? state.phase : ui.phaseView, ph = PHASES[view];
@@ -476,7 +464,7 @@
       '<p class="small">Not tracking. That is a complete answer.</p><button class="link" data-act="weightToggle">Turn on a private log</button>';
     var ritual = state.cards.on ?
       '<div class="row"><img src="' + dk.art + '" class="deck-thumb" alt=""><div><p class="card-title">' + dk.name + '</p><p class="small muted">' + (state.cards.arrived ? 'With you. You pull, we listen.' : 'On its way. About three weeks.') + '</p></div></div><button class="link" data-act="cardsToggle">Turn the card ritual off</button>' :
-      '<p class="small">Off. A breath or body reset is always there to try under Pause.</p><button class="link" data-act="cardsToggle">Choose a deck</button>';
+      '<p class="small">Off. You can turn it on whenever you like.</p><button class="link" data-act="cardsToggle">Choose a deck</button>';
     var glimmers = state.glimmers.length ? '<div class="tiles">' + latestTiles(6) + '</div><button class="link" data-act="grid">Open the whole grid</button>' : '<p class="small muted">The small beautiful things you keep will gather here.</p>';
     var r = rhythmNow();
     return '<div class="page">' +
@@ -491,7 +479,6 @@
       '<div class="card"><p class="label">Your table</p><p class="small">So ideas fit the food your family already loves.</p>' + chips(HERITAGE, 'heritage', state.heritage) + '<p class="small pad-top">Leave out</p>' + chips(ALLERGIES, 'allergy', state.allergies) + '</div>' +
       '<div class="card"><p class="label">Glimmer grid</p>' + glimmers + '</div>' +
       '<div class="card tinted"><p class="label">Coaching</p><p class="card-title">A real person, when you want one.</p><p class="small">One-to-one sessions are opening soon, and after them small circles of moms on the same path, gathering at each full moon. Until then, everything here is yours to use at your own pace.</p>' + el.btn(state.coachNotify ? 'We will let you know' : 'Tell me when it opens', 'coach', null, 'btn-small' + (state.coachNotify ? ' is-done' : '')) + '</div>' +
-      '<p class="small muted center">You have paused ' + state.pauses + ' time' + (state.pauses === 1 ? '' : 's') + '. Each one was the practice.</p>' +
       '<p class="fine">' + APP.disclaimer + '</p></div>';
   }
 
@@ -512,7 +499,7 @@
     $('sheet-body').innerHTML = '<button class="sheet-close" data-act="closeSheet" aria-label="Close"><img src="assets/icon-close.svg" alt=""></button>' + html;
     $('sheet').hidden = false;
   }
-  function closeSheet() { clearTimeout(ui.timer); sayStop(); ui.sheet = null; ui.pause = null; ui.ritual = null; ui.audit = null; $('sheet').hidden = true; }
+  function closeSheet() { clearTimeout(ui.timer); sayStop(); ui.sheet = null; ui.ritual = null; ui.audit = null; $('sheet').hidden = true; }
 
   function sheetAnchor(id) {
     var a = anchor(id), second = state.second.indexOf(id) >= 0;
@@ -564,21 +551,8 @@
     }).join('') + '</div>');
   }
 
-  /* ---------- a rep: do it, feel it, notice the effort ---------- */
-  function sheetSavor(id) {
-    var a = anchor(id), n = 10;
-    openSheet('<div class="savor"><span class="pill pill-' + a.pillar + '">' + PILLARS[a.pillar] + '</span><h2 class="display">' + esc(gentleToday() ? a.easier : a.title) + '</h2>' +
-      '<div class="savor-ring"><span id="sv">10</span></div><p class="center">Stay with it for ten seconds. Let yourself feel that you did it. This is the part that wires it in.</p>' +
-      '<p class="label center">How much did that take out of you?</p><div class="seg wide">' + EFFORT.map(function (e) { return '<button data-act="effort" data-arg="' + id + '|' + e[0] + '">' + e[1] + '</button>'; }).join('') + '</div>' +
-      el.btn('Skip', 'effort', id + '|', 'btn-ghost') + '</div>');
-    ui.timer = setInterval(function () {
-      var s = $('sv'); n--;
-      if (!s || n <= 0) { clearInterval(ui.timer); if (s) s.textContent = 'Kept'; return; }
-      s.textContent = n;
-    }, 1000);
-  }
   function sheetSecond(id) {
-    openSheet(el.label('Wearing in') + '<h2 class="display">This one hardly takes effort any more.</h2><p>“' + esc(anchor(id).title) + '” has felt easy three times running. That is what a worn-in path feels like. If it is yours now, it can leave your daily list and make room.</p>' +
+    openSheet(el.label('Wearing in') + '<h2 class="display">This one is well worn now.</h2><p>“' + esc(anchor(id).title) + '” has held twelve times. That is what a worn-in path looks like. If it is yours now, it can leave your daily list and make room.</p>' +
       el.btn('It is second nature now', 'second', id) + el.btn('Not yet', 'closeSheet', null, 'btn-ghost'));
   }
 
@@ -586,52 +560,31 @@
   function wheelDots(mode, r) {
     var set = mode === 'cycle' ? state.rhythm : { mode: 'moon' }, out = '';
     for (var k = 0; k < 40; k++) {
-      var date = Rhythm.addDays(now(), -k), rr = Rhythm.rhythm(set, date), c = state.capacity[Rhythm.iso(date)];
+      var date = Rhythm.addDays(now(), -k), rr = Rhythm.rhythm(set, date), c = Object.keys(state.tended[Rhythm.iso(date)] || {}).length ? 'okay' : '';
       if (k > 0 && rr.progress > r.progress) break;
       if (c) out += '<span class="wheel-dot ' + c + '" style="transform:rotate(' + (rr.progress * 360).toFixed(1) + 'deg)"><i></i></span>';
     }
     return out;
   }
   function insights() {
-    var out = [], score = { low: 0, okay: 1, good: 2 }, keys = Object.keys(state.capacity).filter(function (k) { return state.capacity[k]; });
-    if (keys.length < 7) return { n: keys.length, list: out };
-    var by = {};
-    keys.forEach(function (k) { var s = seasonOf(k); (by[s] = by[s] || []).push(score[state.capacity[k]]); });
-    var seas = Object.keys(by).filter(function (s) { return by[s].length >= 3; }).map(function (s) { return { s: s, avg: mean(by[s]) }; }).sort(function (a, b) { return b.avg - a.avg; });
-    if (seas.length >= 2 && seas[0].avg - seas[seas.length - 1].avg >= 0.4) out.push(['Your seasons', 'Your fullest days tend to fall in <b>' + SEASONS[seas[0].s].name + '</b>, and your thinnest in <b>' + SEASONS[seas[seas.length - 1].s].name + '</b>. Put the hard things where the energy is.']);
-    var best = null;
-    Object.keys(ANCHORS).forEach(function (id) {
-      var on = {}, w = [], wo = [];
-      repsFor(id).forEach(function (r) { on[r.d] = 1; });
-      keys.forEach(function (k) { (on[k] ? w : wo).push(score[state.capacity[k]] > 0 ? 1 : 0); });
-      if (w.length >= 4 && wo.length >= 4 && mean(w) - mean(wo) >= 0.2 && (!best || mean(w) - mean(wo) > best.diff)) best = { id: id, diff: mean(w) - mean(wo), w: w, wo: wo };
-    });
-    if (best) out.push(['What goes together', 'On days you kept “' + esc(anchor(best.id).title.toLowerCase()) + '”, you had enough or plenty <b>' + total(best.w) + ' times out of ' + best.w.length + '</b>. On other days, ' + total(best.wo) + ' out of ' + best.wo.length + '.']);
-    if (state.pauseLog.length >= 3) {
-      var hours = {}, top = null;
-      state.pauseLog.forEach(function (x) { hours[x.h] = (hours[x.h] || 0) + 1; if (top == null || hours[x.h] > hours[top]) top = x.h; });
-      out.push(['Your feminine hour', 'You reach for Pause most around <b>' + hourLabel(+top) + '</b>. That is the hour to soften. Have something kind ready for yourself then.']);
-    }
-    var val = { lot: 2, some: 1, little: 0 };
-    Object.keys(ANCHORS).some(function (id) {
-      var e = repsFor(id).map(function (r) { return val[r.e]; }), h = Math.floor(e.length / 2);
-      if (e.length >= 6 && mean(e.slice(0, h)) - mean(e.slice(h)) >= 0.5) { out.push(['Wearing in', '“' + esc(anchor(id).title) + '” is taking less out of you than it did. That is a path wearing in.']); return true; }
-      return false;
-    });
-    return { n: keys.length, list: out.slice(0, 3) };
+    var out = [], days = {};
+    state.reps.forEach(function (r) { days[r.d] = 1; });
+    var n = Object.keys(days).length;
+    if (n < 7) return { n: n, list: out };
+    var bySeason = {}, byId = {};
+    state.reps.forEach(function (r) { var s = seasonOf(r.d); bySeason[s] = (bySeason[s] || 0) + 1; byId[r.a] = (byId[r.a] || 0) + 1; });
+    var seas = Object.keys(bySeason).sort(function (x, y) { return bySeason[y] - bySeason[x]; });
+    if (seas.length >= 2) out.push(['Your seasons', 'You keep the most in <b>' + SEASONS[seas[0]].name + '</b> and the least in <b>' + SEASONS[seas[seas.length - 1]].name + '</b>. Worth knowing when you plan a hard week.']);
+    var ids = Object.keys(byId).filter(function (id) { return ANCHORS[id]; }).sort(function (x, y) { return byId[y] - byId[x]; });
+    if (ids.length) out.push(['What is sticking', '“' + esc(anchor(ids[0]).title) + '” has held <b>' + byId[ids[0]] + ' times</b>. That one is becoming yours.']);
+    if (ids.length > 2) out.push(['What is not', '“' + esc(anchor(ids[ids.length - 1]).title) + '” has held ' + byId[ids[ids.length - 1]] + ' times. Swap it for its smaller version, or let it go for now.']);
+    return { n: n, list: out.slice(0, 3) };
   }
   function almanacNotes() {
     var ins = insights(), html = '<p class="section-title">What it is noticing <span>' + ins.n + ' day' + (ins.n === 1 ? '' : 's') + ' kept</span></p>';
-    if (!ins.list.length) return html + '<div class="card soft"><p><b>Your almanac is still gathering.</b></p><p class="small">' + (ins.n < 7 ? 'After about a week of ten-second touches it starts handing things back: where your energy lives, what goes with a good day, when you need the most care.' : 'Nothing stands out yet, which is information too. Keep going.') + '</p><div class="gather"><i style="width:' + Math.min(100, ins.n / 7 * 100).toFixed(0) + '%"></i></div></div>';
+    if (!ins.list.length) return html + '<div class="card soft"><p><b>Your almanac is still gathering.</b></p><p class="small">' + (ins.n < 7 ? 'After about a week it starts handing things back: which season you keep the most in, what is sticking, and what is not.' : 'Nothing stands out yet, which is information too. Keep going.') + '</p><div class="gather"><i style="width:' + Math.min(100, ins.n / 7 * 100).toFixed(0) + '%"></i></div></div>';
     html += ins.list.map(function (x) { return '<div class="card insight"><p class="label">' + x[0] + '</p><p>' + x[1] + '</p></div>'; }).join('');
-    return html + '<div class="stats"><span><b>' + state.reps.length + '</b>reps</span><span><b>' + state.pauses + '</b>pauses</span><span><b>' + state.glimmers.length + '</b>glimmers</span></div>';
-  }
-  /* her own words from hard moments, handed back exactly as she said them */
-  function saidList(n) {
-    var all = state.pauseLog.filter(function (x) { return x.said; });
-    return all.length ? '<p class="section-title">In your own words <span>' + all.length + ' kept</span></p>' + all.slice(-n).reverse().map(function (x) {
-      return '<div class="card words"><p class="label">' + fmt(x.d, { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + hourLabel(x.h) + '</p><p class="said">“' + esc(x.said) + '”</p>' + (x.chose ? '<p class="small muted">You chose: ' + esc(lower(x.chose)) + '</p>' : '') + '</div>';
-    }).join('') : '';
+    return html;
   }
   function moonCall(ms) {
     var k = MOON_RITUALS[ms.due.kind];
@@ -800,9 +753,9 @@
       var from = state.rituals.filter(function (x) { return x.kind === 'new'; }).map(function (x) { return x.date; }).pop() || Rhythm.iso(Rhythm.addDays(now(), -15));
       var last = state.rituals.filter(function (x) { return x.kind === 'new'; }).pop();
       function since(list, key) { return list.filter(function (x) { return x[key] >= from; }).length; }
-      var days = Object.keys(state.capacity).filter(function (x) { return x >= from && state.capacity[x]; }).length;
+      var days = Object.keys(state.tended).filter(function (x) { return x >= from && Object.keys(state.tended[x]).length; }).length;
       html = el.label('The evidence') + '<h2 class="display">Here is what you did.</h2>' + (last ? '<p class="small">This moon was for ' + esc(lower(last.wish)) + '.</p>' : '') +
-        '<div class="card"><div class="kv first"><span>Reps on the new path</span><b>' + since(state.reps, 'd') + '</b></div><div class="kv"><span>Times you paused instead</span><b>' + since(state.pauseLog, 'd') + '</b></div><div class="kv"><span>Days you checked in</span><b>' + days + '</b></div><div class="kv"><span>Small beautiful things kept</span><b>' + since(state.glimmers, 'date') + '</b></div></div>' +
+        '<div class="card"><div class="kv first"><span>Reps on the new path</span><b>' + since(state.reps, 'd') + '</b></div><div class="kv"><span>Days you checked in</span><b>' + days + '</b></div><div class="kv"><span>Small beautiful things kept</span><b>' + since(state.glimmers, 'date') + '</b></div></div>' +
         '<p class="small">Every one of these is a vote for who you are becoming. None of them can be taken back.</p>' + el.btn('Continue', 'ritNext');
     } else if (step === 'held') {
       html = el.label('The rhythms') + '<h2 class="display">How did each one hold?</h2><p class="small">All three answers are useful.</p>' + ids.map(function (id) {
@@ -848,18 +801,16 @@
 
   /* demo history, so the almanac has something to say */
   function seedHistory(s, days) {
-    var seed = 17, today = new Date(), th = (TENDER.filter(function (t) { return t.id === s.tender; })[0] || TENDER[2]).from;
+    var seed = 17, today = new Date();
     function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
     var base = { winter: 0.25, spring: 0.7, summer: 0.85, autumn: 0.4 };
     for (var k = days; k >= 1; k--) {
       var date = Rhythm.addDays(today, -k), key = Rhythm.iso(date), season = Rhythm.rhythm(s.rhythm, date).season, kept = 0;
       var ph = k > days / 2 && s.phase > 0 ? s.phase - 1 : s.phase;
       PLAN[s.pattern][PHASES[ph].id].forEach(function (id, j) {
-        if (rnd() < 0.66 - j * 0.14) { var prog = 1 - k / days; s.reps.push({ d: key, a: id, e: rnd() < prog * 0.9 ? 'little' : rnd() < 0.6 ? 'some' : 'lot' }); kept++; }
+        if (rnd() < 0.66 - j * 0.14) { var prog = 1 - k / days; s.reps.push({ d: key, a: id }); kept++; }
       });
       var sc = base[season] + kept * 0.2 + (rnd() - 0.5) * 0.3;
-      if (rnd() < 0.86) s.capacity[key] = sc > 0.85 ? 'good' : sc > 0.48 ? 'okay' : 'low';
-      if (rnd() < 0.2) { var pe = { d: key, h: th + (rnd() < 0.7 ? 0 : 1), m: 'reach', chose: MOMENTS[0].choices[s.pauseLog.length % 3] }; if (s.pauseLog.length % 2 === 0) pe.said = SEED_SAID[(s.pauseLog.length / 2) % SEED_SAID.length]; s.pauseLog.push(pe); s.pauses++; }
       if (rnd() < 0.3) { var gi = s.glimmers.length % SEED_GLIMMERS.length; s.glimmers.push({ date: key, text: SEED_GLIMMERS[gi], img: SEED_GLIMMER_ART[gi] || '' }); }
     }
     var ev = Rhythm.moonEvents(today), lastNew = ev.last.kind === 'new' ? ev.last.date : new Date(ev.last.date.getTime() - 14.77 * DAY);
@@ -911,57 +862,6 @@
         el.btn('Keep this', 'auditDone') + '<div class="link-row spread"><button class="link" data-act="auditBack">Back</button><span></span></div>';
     }
     openSheet('<div class="audit">' + html + '</div>', true);
-  }
-
-  /* ---------- Pause: say what is happening, then choose. A breath or body reset is there to try, not required. ---------- */
-  function pauseRender() {
-    var s = ui.pause, p = pat(), html = '';
-    clearTimeout(ui.timer);
-    if (s.step === 0) {
-      html = el.label('Pause') + '<h2 class="display">What is happening right now?</h2><p class="small">Say it out loud, or type it. Nobody hears this but you.</p>' +
-        el.say('f-said', 'Right now…', s.said) + el.btn('I have said it', 'pauseSaid') +
-        '<p class="group-label">Or tap the closest one</p><div class="options tight">' + MOMENTS.map(function (m) { return el.option(m.label, '', 'pauseMoment', m.id, false); }).join('') + '</div>';
-    } else if (s.step === 1 && s.trying) {
-      var r = RITUALS[s.moment.ritual];
-      html = el.label(r.name) + '<p class="small center">' + r.note + '</p>';
-      if (r.kind === 'breath') html += '<div class="breath"><div class="breath-ring" id="b-ring"><span id="b-label">Ready</span></div><p class="small muted" id="b-count">' + r.rounds + ' slow rounds</p></div>';
-      else html += '<div class="breath"><div class="breath-ring slow"><span>' + (s.sub + 1) + ' of ' + r.steps.length + '</span></div></div><p class="step-text">' + r.steps[s.sub] + '</p>' + el.btn(s.sub < r.steps.length - 1 ? 'Next' : 'Done', 'pauseStep');
-      html += el.btn('That is enough', 'pauseNext', null, 'btn-ghost');
-    } else if (s.step === 1) {
-      var v = state.values[0] ? lower(state.values[0]) : 'what matters to you';
-      var choices = s.moment.choices.slice();
-      if (s.moment.id === 'reach' && state.cup[0]) choices[2] = 'Ten minutes of ' + lower(state.cup[0]) + ', then decide';
-      if (s.moment.id === 'heavy' && state.kin.name) choices[0] = 'Text ' + state.kin.name;
-      html = (s.said ? el.label('You said') + '<p class="said">“' + esc(s.said) + '”</p>' : el.label(s.moment.label)) +
-        '<h2 class="display">What would the you who cares about ' + v + ' do next?</h2><p class="small">Every option here is a good one.</p><div class="options">' + choices.map(function (c) { return el.option(c, '', 'pauseChoice', c, false); }).join('') + '</div>' +
-        '<button class="link center" data-act="pauseTry">Something to try first: ' + lower(RITUALS[s.moment.ritual].name) + '</button>';
-    } else {
-      html = '<div class="pause-end"><img src="assets/sunburst.svg" alt=""><h2 class="display">You paused.</h2><p>That is the whole practice. Whatever comes next, you chose it.</p>' +
-        (s.said ? '<p class="small muted">Your words are kept in your Almanac, for the you who looks back.</p>' : '') + '<p class="mantra">“' + p.anchorLine + '”</p></div>' + el.btn('Back to my day', 'closeSheet');
-    }
-    openSheet('<div class="pause">' + html + '</div>', true);
-    if (s.step === 1 && s.trying && RITUALS[s.moment.ritual].kind === 'breath') breathe(RITUALS[s.moment.ritual]);
-  }
-
-  function breathe(r) {
-    var ring = $('b-ring'), label = $('b-label'), count = $('b-count'), round = 0;
-    function phase(text, secs, big, then) {
-      if (!ui.pause || !$('b-ring')) return;
-      label.textContent = text;
-      ring.style.transitionDuration = secs + 's';
-      ring.classList.toggle('big', big);
-      ui.timer = setTimeout(then, secs * 1000);
-    }
-    function cycle() {
-      if (round >= r.rounds) { ui.pause.trying = false; pauseRender(); return; }
-      round++;
-      count.textContent = 'Round ' + round + ' of ' + r.rounds;
-      phase('Breathe in', r.inS, true, function () {
-        if (r.holdS) phase('Hold', r.holdS, true, out); else out();
-      });
-    }
-    function out() { phase('Breathe out', r.outS, false, cycle); }
-    ui.timer = setTimeout(cycle, 900);
   }
 
   /* ---------- render ---------- */
@@ -1040,22 +940,22 @@
     finish: function () { state.onboarded = true; state.tab = 'today'; state.phase = 0; render(); },
 
     tab: function (id) { state.tab = id; ui.phaseView = null; render(); },
-    capacity: function (c) { state.capacity[todayKey()] = capacity() === c ? '' : c; render(); },
     tend: function (id) {
       var k = todayKey();
-      if (!isTended(id)) return sheetSavor(id);
-      delete state.tended[k][id];
-      state.reps = state.reps.filter(function (r) { return !(r.d === k && r.a === id); });
-      if (ui.sheet) closeSheet();
-      render();
-    },
-    effort: function (arg) {
-      var p = arg.split('|'), id = p[0], k = todayKey();
+      if (isTended(id)) {
+        delete state.tended[k][id];
+        state.reps = state.reps.filter(function (r) { return !(r.d === k && r.a === id); });
+        save(); render(); return;
+      }
       state.tended[k] = state.tended[k] || {}; state.tended[k][id] = true;
-      state.reps.push({ d: k, a: id, e: p[1] || 'some' });
-      closeSheet(); render();
+      state.reps.push({ d: k, a: id });
+      save(); render();
       var t = trail(id);
-      if (t.easing && state.second.indexOf(id) < 0) sheetSecond(id); else toast('Rep ' + t.n + '. The path is wearing in.');
+      if (t.easing && state.second.indexOf(id) < 0) sheetSecond(id); else toast('Kept. ' + t.n + (t.n === 1 ? ' rep' : ' reps') + '.');
+    },
+    smaller: function (id) {
+      var k = todayKey(), day = state.smaller[k] = state.smaller[k] || {};
+      day[id] = !gentleFor(id); save(); render();
     },
     cue: function (arg) { var p = arg.split('|'); state.cues[p[0]] = p[1]; save(); sheetAnchor(p[0]); },
 
@@ -1143,7 +1043,7 @@
     /* presenter control: show the table blank, with one go-to per meal, or full */
     tableStart: function (mode) { tableStart(mode); state.tab = 'plan'; ui.pathPart = 'table'; toast(mode === 'empty' ? 'Blank boxes. Yours to fill.' : mode === 'one' ? 'One each, picked for you. Swap anything.' : 'A full example. Keep what fits.'); render(); },
     slot: function (arg) {
-      var p = arg.split('|'), low = capacity() === 'low';
+      var p = arg.split('|'), low = state.moonLoad === 'low';
       ui.slot = { meal: p[0], i: +p[1] };
       ui.tf = { time: low ? 'zero' : 'twenty', budget: false, kid: false };
       ui.tfNote = low ? 'Showing zero-cook ideas, because you said you do not have much today.' : '';
@@ -1187,17 +1087,6 @@
     deckOn: function (id) { state.cards.deck = id; state.cards.on = true; closeSheet(); toast('Your deck is on its way.'); render(); },
     coach: function () { state.coachNotify = !state.coachNotify; render(); },
 
-    pauseOpen: function () { ui.pause = { step: 0, moment: null, sub: 0, said: '', trying: false }; pauseRender(); },
-    pauseSaid: function () { var f = $('f-said'), t = f ? f.value.trim() : ''; if (!t) return toast('Say it, type it, or tap the closest one'); sayStop(); ui.pause.said = t; ui.pause.moment = MOMENT_OPEN; ui.pause.step = 1; pauseRender(); },
-    pauseMoment: function (id) { var f = $('f-said'); if (f && f.value.trim()) ui.pause.said = f.value.trim(); sayStop(); ui.pause.moment = MOMENTS.filter(function (m) { return m.id === id; })[0]; ui.pause.step = 1; pauseRender(); },
-    pauseTry: function () { ui.pause.trying = true; ui.pause.sub = 0; pauseRender(); },
-    pauseStep: function () { var r = RITUALS[ui.pause.moment.ritual]; if (ui.pause.sub < r.steps.length - 1) ui.pause.sub++; else ui.pause.trying = false; pauseRender(); },
-    pauseNext: function () { ui.pause.trying = false; pauseRender(); },
-    pauseChoice: function (c) {
-      var entry = { d: todayKey(), h: now().getHours(), m: ui.pause.moment.id, chose: c };
-      if (ui.pause.said) entry.said = ui.pause.said;
-      ui.pause.step = 2; state.pauses++; state.pauseLog.push(entry); save(); pauseRender();
-    },
 
     /* a reviewer's note about whatever is on screen, sent to the private inbox */
     note: function () {
@@ -1216,7 +1105,7 @@
     persona: function (id) {
       var p = PERSONAS[id], s = fresh();
       closeSheet();
-      Object.assign(s, { onboarded: true, name: p.name, stage: p.stage, pattern: p.pattern, options: p.options, cup: p.cup, cupMore: p.cupMore || {}, why: p.why || '', audit: p.audit ? Rhythm.iso(new Date()) : '', emptyCup: false, spark: '', values: p.values, tender: p.tender, phase: p.phase, heritage: p.heritage });
+      Object.assign(s, { onboarded: true, name: p.name, stage: p.stage, pattern: p.pattern, options: p.options, cup: p.cup, cupMore: p.cupMore || {}, why: p.why || '', audit: p.audit ? Rhythm.iso(new Date()) : '', emptyCup: false, spark: '', values: p.values, phase: p.phase, heritage: p.heritage });
       s.rhythm = p.rhythm.mode === 'cycle' ? { mode: 'cycle', len: p.rhythm.len, start: Rhythm.iso(Rhythm.addDays(new Date(), -p.rhythm.dayAgo)) } : { mode: 'moon', start: '', len: 28 };
       s.cards = { on: p.cards.on, deck: p.cards.deck, arrived: p.cards.arrived, pulls: {}, notes: {} };
       s.weight = { on: p.weight, entries: [] };
@@ -1268,13 +1157,12 @@
     else {
       state = fresh();
       if (q.step) {
-        Object.assign(state, { name: 'Maya', stage: 'cycling', cup: ['The family table', 'Fiction'], values: ['Calm evenings'], tender: 'crunch', quiz: ['hearth', 'hearth', 'tide', 'hearth', 'sun', 'hearth'], step: Math.max(0, STEPS.indexOf(q.step)) });
+        Object.assign(state, { name: 'Maya', stage: 'cycling', cup: ['The family table', 'Fiction'], values: ['Calm evenings'], quiz: ['hearth', 'hearth', 'tide', 'hearth', 'sun', 'hearth'], step: Math.max(0, STEPS.indexOf(q.step)) });
         computeOptions(); ui.pick = state.options[0];
         if (q.step === 'bloom') state.pattern = state.options[0];
       }
     }
     if (q.day === 'ritual') { var ms = moonState(); if (!ms.due) state.dayOffset += ms.until; } else if (q.day) state.dayOffset = +q.day || 0;
-    if (q.cap) state.capacity[todayKey()] = q.cap;
     if (q.tab) state.tab = q.tab;
     if (q.part) ui.pathPart = q.part;
     render();
@@ -1285,21 +1173,14 @@
       ui.ritual.i = +q.rstep; ritualRender();
     }
     var open = {
-      pause: function () {
-        acts.pauseOpen();
-        if (q.said) ui.pause.said = q.said;
-        if (q.moment || q.pstep) { ui.pause.moment = MOMENTS.filter(function (m) { return m.id === q.moment; })[0] || MOMENT_OPEN; ui.pause.step = 1; }
-        if (q.pstep === 'try') ui.pause.trying = true; else if (+q.pstep) ui.pause.step = +q.pstep;
-        pauseRender();
-      },
       audit: function () { acts.auditOpen(q.outlet || '0'); },
       grid: sheetGrid, setting: function () { acts.ritual('new'); ritualAt(); }, gathering: function () { acts.ritual('full'); ritualAt(); },
       card: function () { var m = currentMoon(); if (m) sheetKeepsake(m, false); }, kin: function () { acts.kinMsg('now'); },
       slot: function () { acts.slot((q.meal || 'breakfast') + '|' + ((+q.box || 1) - 1)); },
-      anchor: function () { sheetAnchor(activeIds()[0]); }, savor: function () { sheetSavor(activeIds()[0]); }
+      anchor: function () { sheetAnchor(activeIds()[0]); }
     }[q.open];
     if (open) open();
-    var sel = { glimmer: '.card.glimmer', ritual: '.card.ritual', notes: '.card.insight', moons: '.moon-call, .card.row-card', kin: '.hold', touch: '.cap', phases: '.phases', tiles: '.tiles' }[q.focus];
+    var sel = { glimmer: '.card.glimmer', ritual: '.card.ritual', notes: '.card.insight', words: '.card.words', moons: '.moon-call, .card.row-card', kin: '.hold', touch: '.cap', phases: '.phases', tiles: '.tiles' }[q.focus];
     var v = $('view'), t = sel && v.querySelector(sel);
     if (t) v.scrollTop += t.getBoundingClientRect().top - v.getBoundingClientRect().top - 16;
     return true;

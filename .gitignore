@@ -3,5 +3,6 @@ brand/skins/build.py
 site/build_pages.py
 site/shot.html
 site/shot.js
+site/shoot.sh
 
 .DS_Store

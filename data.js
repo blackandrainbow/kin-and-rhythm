@@ -28,7 +28,7 @@ var PATTERNS = [
     nourish: 'Regular meals you sit down for, plenty of water, and cool, fresh things alongside the hearty ones.',
     move: 'Movement that lets heat out without a scoreboard: long walks, swimming, stretching.',
     anchorLine: 'I can set this down. It will keep.',
-    tender: { season: 'spring', text: 'Rising energy can tip into overdrive for you. Leave white space in the calendar on purpose.' },
+    gentleSeason: { season: 'spring', text: 'Rising energy can tip into overdrive for you. Leave white space in the calendar on purpose.' },
     theme: { canvas: '#FBF4E6', surface: '#FFFDF7', subtle: '#F4E6CC', primary: '#96481C', deep: '#74350F', accent: '#DFA13A', tint: '#F8E7CF' }
   },
   {
@@ -42,7 +42,7 @@ var PATTERNS = [
     nourish: 'Warm, grounding meals at steady times. Cooked food, root vegetables, something substantial at breakfast.',
     move: 'Rhythmic and repetitive: walking the same loop, slow strength work, anything with a steady beat.',
     anchorLine: 'I am here. This is the only thing right now.',
-    tender: { season: 'spring', text: 'When energy lifts, a dozen new plans arrive. Pick one and let the rest wait a moon.' },
+    gentleSeason: { season: 'spring', text: 'When energy lifts, a dozen new plans arrive. Pick one and let the rest wait a moon.' },
     theme: { canvas: '#F4F5F3', surface: '#FCFDFD', subtle: '#E4E8EE', primary: '#44557A', deep: '#33415F', accent: '#C7A24E', tint: '#E3E8F1' }
   },
   {
@@ -56,7 +56,7 @@ var PATTERNS = [
     nourish: 'Your own full plate, eaten sitting down. Enough protein and fat that you are not running on crusts.',
     move: 'Movement that belongs to you alone: a class, a walk with your music, strength that makes you feel solid.',
     anchorLine: 'My needs fit at this table too.',
-    tender: { season: 'summer', text: 'Your most social, giving days. Decide your yeses before the invitations arrive.' },
+    gentleSeason: { season: 'summer', text: 'Your most social, giving days. Decide your yeses before the invitations arrive.' },
     theme: { canvas: '#FAF3EB', surface: '#FFFDF9', subtle: '#F2E3D6', primary: '#7C3A26', deep: '#5E2B1C', accent: '#D9966B', tint: '#F6E4DA' }
   },
   {
@@ -70,7 +70,7 @@ var PATTERNS = [
     nourish: 'Warm, cooked, easy meals. Soups, stews, eggs, oats. Food that asks very little of you to make.',
     move: 'Gentle first: slow walks, stretching on the floor, water. Build only when it leaves you with more, not less.',
     anchorLine: 'I am coming back slowly, and slowly counts.',
-    tender: { season: 'autumn', text: 'This is often your lowest stretch. Protect two evenings and keep meals warm and simple.' },
+    gentleSeason: { season: 'autumn', text: 'This is often your lowest stretch. Protect two evenings and keep meals warm and simple.' },
     theme: { canvas: '#F2F6F4', surface: '#FBFEFD', subtle: '#DFEBE8', primary: '#1F5C66', deep: '#16454D', accent: '#D0A04A', tint: '#DCEAED' }
   },
   {
@@ -84,7 +84,7 @@ var PATTERNS = [
     nourish: 'Flavor and warmth to wake the senses: spices, citrus, broth, something you choose rather than default to.',
     move: 'Small and sensory: morning light, shaking out your hands, a short walk where you name what you see.',
     anchorLine: 'I can feel a little, and that is enough for today.',
-    tender: { season: 'winter', text: 'Quiet days can slide into numb ones. Add one small sensation: hot tea, cold air, a song.' },
+    gentleSeason: { season: 'winter', text: 'Quiet days can slide into numb ones. Add one small sensation: hot tea, cold air, a song.' },
     theme: { canvas: '#F5F3F8', surface: '#FDFCFF', subtle: '#E8E3F0', primary: '#45376B', deep: '#332852', accent: '#C9A24E', tint: '#E7E1F2' }
   }
 ];
@@ -134,13 +134,6 @@ var VALUES = [
   'An easy relationship with food', 'Feeling like myself again', 'Strength for the long run', 'Joy that is not earned'
 ];
 
-var TENDER = [
-  { id: 'morning', label: 'The morning rush', from: 6, to: 9 },
-  { id: 'slump', label: 'The mid-afternoon dip', from: 14, to: 16 },
-  { id: 'crunch', label: 'The 5 to 7 crunch', from: 17, to: 19 },
-  { id: 'after', label: 'After bedtime, when it is finally quiet', from: 20, to: 23 },
-  { id: 'night', label: 'The middle of the night', from: 0, to: 5 }
-];
 
 var DECKS = [
   { id: 'hedgerow', name: 'Hedgerow', art: 'assets/deck-hedgerow.svg', note: 'Botanical. Leaves, berries and garden light.' },
@@ -225,9 +218,8 @@ var ANCHORS = {
   oneThing: { pillar: 'mind', title: 'One thing at a time, for ten minutes', easier: 'Finish the cup of tea before starting the next task',
     why: 'Attention is a muscle. Ten undivided minutes is a full rep.',
     swaps: ['Phone in another room for one task', 'Eat one meal without a screen', 'Fold the laundry and only fold the laundry'] },
-  feel: { pillar: 'mind', title: 'Three times a day: what do I feel, what do I need?', easier: 'Ask it once, at lunch',
-    why: 'Feeling comes back through small check-ins. No answer is also an answer.',
-    swaps: ['Hungry, tired, lonely, or bored?', 'Warm or cold? Tense or loose?', 'Name it, and do nothing about it'] },
+  feel: { pillar: 'mind', title: 'Three minutes with tomorrow, before bed', easier: 'Name one thing for tomorrow',
+    why: 'A plan made the night before is one decision you do not have to make while tired.' },
   glimmer: { pillar: 'mind', title: 'Notice one small beautiful thing a day', easier: 'Look up once on the way to the car',
     why: 'What you look for, you find more of. This trains your attention toward what is good.',
     swaps: ['The steam off your cup', 'The light at four o\'clock', 'Your child\'s hand in yours'] }
@@ -246,33 +238,6 @@ var PLAN = {
   hearth: { rest: ['ownPlate', 'spark'], rebuild: ['oneNo', 'bridge'], rise: ['ask', 'play'], release: ['addFirst', 'setDown'] },
   tide: { rest: ['lieDown', 'warmBreakfast'], rebuild: ['light', 'bridge'], rise: ['walk', 'spark'], release: ['strength', 'glimmer'] },
   frost: { rest: ['light', 'feel'], rebuild: ['warmBreakfast', 'walk'], rise: ['spark', 'play'], release: ['ask', 'addFirst'] }
-};
-
-/* ---------- Pause: defusion rituals for the hard moment ---------- */
-var MOMENTS = [
-  { id: 'reach', label: 'I am reaching for food or a drink, and I am not hungry', ritual: 'wave',
-    choices: ['Have it, sitting down, and enjoy it', 'Eat something real first, then decide', 'Ten minutes of something else, then decide'] },
-  { id: 'snap', label: 'I am about to snap', ritual: 'cool',
-    choices: ['Step out of the room for two minutes', 'Say "I need a second"', 'Carry on, slower and quieter'] },
-  { id: 'spin', label: 'My mind will not stop', ritual: 'exhale',
-    choices: ['Write it down for tomorrow', 'One thing only, for ten minutes', 'Step outside and look at the sky'] },
-  { id: 'flat', label: 'I am stuck on the couch, scrolling', ritual: 'wake',
-    choices: ['Stand up and stretch once', 'A glass of water and an open window', 'Stay here ten more minutes, on purpose'] },
-  { id: 'heavy', label: 'Everything feels too heavy', ritual: 'hold',
-    choices: ['Text one person', 'Lie down for ten minutes, on purpose', 'Do the smallest version of one rhythm'] }
-];
-/* when she says it in her own words and does not pick one of the five */
-var MOMENT_OPEN = { id: 'said', label: 'In my own words', ritual: 'exhale',
-  choices: ['Step away for two minutes', 'Have it, sitting down, and enjoy it', 'Carry on, slower and quieter'] };
-var RITUALS = {
-  exhale: { name: 'The long exhale', kind: 'breath', inS: 4, holdS: 0, outS: 6, rounds: 6, note: 'Breathing out for longer than you breathe in tells your body it can stand down.' },
-  wave: { name: 'Ride the wave', kind: 'breath', inS: 4, holdS: 2, outS: 6, rounds: 5, note: 'An urge rises, peaks and passes, like a wave. You do not have to fight it or obey it. Breathe and watch it move.' },
-  wake: { name: 'A gentle wake-up', kind: 'steps', note: 'Small sensations to bring you back into the room.',
-    steps: ['Press your feet into the floor and feel the ground push back.', 'Look around slowly. Name five things you can see.', 'Roll your shoulders back three times.', 'Take one breath that is a little bigger than the last.'] },
-  cool: { name: 'Cool the heat', kind: 'steps', note: 'Heat needs somewhere to go before words do.',
-    steps: ['Unclench your jaw and drop your shoulders.', 'Run cold water over your wrists, or press something cool to your neck.', 'Shake out your hands for ten seconds.', 'Breathe out slowly, like blowing on soup.'] },
-  hold: { name: 'A steady hold', kind: 'steps', note: 'Nothing to fix. Just company for a moment.',
-    steps: ['Put one hand on your chest and one on your belly.', 'Feel the weight and warmth of your own hands.', 'Tap your shoulders slowly, left then right, ten times.', 'Say, quietly: this is a hard moment, and it will pass.'] }
 };
 
 /* ---------- Cards ---------- */
@@ -379,7 +344,6 @@ var ANCHOR_CUE = {
   setDown: 'When I brush my teeth', ask: 'When I feel the list growing', oneThing: 'After I close my laptop', feel: 'When I wash my hands', glimmer: 'When I step outside'
 };
 var TRAIL = [{ min: 0, name: 'Faint track' }, { min: 5, name: 'Footpath' }, { min: 15, name: 'Clear path' }, { min: 30, name: 'Well-worn path' }];
-var EFFORT = [['lot', 'A lot'], ['some', 'Some'], ['little', 'Hardly any']];
 
 /* ---------- The two rituals: set at the new moon, gather at the full ---------- */
 var MOON_RITUALS = {
@@ -474,13 +438,13 @@ var MEALS = [
 /* Demo mothers for the presenter bar */
 var PERSONAS = {
   maya: { name: 'Maya', stage: 'cycling', pattern: 'hearth', options: ['hearth', 'sun', 'tide'], cup: ['The family table', 'Voice notes with a friend', 'Cooking for fun'],
-    values: ['Calm evenings', 'An easy relationship with food'], why: 'I want evenings where I am not running on fumes, and I want food to stop being a fight with myself.', cupMore: { kin: 'Sunday dinner at my mother\'s' }, audit: true, tender: 'crunch', rhythm: { mode: 'cycle', len: 28, dayAgo: 21 },
+    values: ['Calm evenings', 'An easy relationship with food'], why: 'I want evenings where I am not running on fumes, and I want food to stop being a fight with myself.', cupMore: { kin: 'Sunday dinner at my mother\'s' }, audit: true, rhythm: { mode: 'cycle', len: 28, dayAgo: 21 },
     cards: { on: true, deck: 'hearth', arrived: true }, weight: false, phase: 1, heritage: ['Italian-American', 'Mediterranean'], history: 44, kin: 'Jess', holding: [{ name: 'Priya', word: 'Brave' }],
     tableStart: 'empty', eats: { breakfast: ['cereal'], lunch: ['kids'], dinner: ['pasta'] }, table: { breakfast: ['u:cereal'], lunch: ['u:kids'], dinner: ['u:pasta', 'i:0'] } },
   elena: { name: 'Elena', stage: 'irregular', pattern: 'tide', options: ['tide', 'frost'], cup: ['Sitting outside', 'Fiction'],
-    values: ['Feeling like myself again', 'Steady energy for my kids'], why: 'I miss who I was before I was this tired.', audit: true, tender: 'slump', rhythm: { mode: 'moon' },
+    values: ['Feeling like myself again', 'Steady energy for my kids'], why: 'I miss who I was before I was this tired.', audit: true, rhythm: { mode: 'moon' },
     cards: { on: true, deck: 'nightsky', arrived: false }, weight: false, phase: 0, heritage: ['Latin American'], history: 11, eats: { breakfast: ['coffee', 'cereal'] } },
   casey: { name: 'Casey', stage: 'postpartum', pattern: 'wind', options: ['wind', 'sun', 'hearth'], cup: [],
-    values: ['Being present, not just there'], tender: 'after', rhythm: { mode: 'moon' },
+    values: ['Being present, not just there'], rhythm: { mode: 'moon' },
     cards: { on: false, deck: '', arrived: false }, weight: true, phase: 0, heritage: ['Southern'], history: 2 }
 };
